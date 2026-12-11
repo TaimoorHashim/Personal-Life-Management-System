@@ -5,6 +5,9 @@ import { Layout } from './components/Layout';
 import { AuthPage } from './routes/AuthPage';
 import { Dashboard } from './routes/Dashboard';
 import { SettingsPage } from './routes/SettingsPage';
+import { EventsPage } from './events/EventsPage';
+import { EventEditor } from './events/EventEditor';
+import { NotificationsPage } from './routes/NotificationsPage';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
 
@@ -25,6 +28,10 @@ function App() {
       <Route index element={<Dashboard />} />
       <Route path="calendar" element={calendarRoute} />
       <Route path="day/:date" element={calendarRoute} />
+      <Route path="events" element={<EventsPage />} />
+      <Route path="events/new" element={<EventEditor />} />
+      <Route path="events/:id" element={<EventEditor />} />
+      <Route path="notifications" element={<NotificationsPage />} />
       <Route path="settings" element={<SettingsPage />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />

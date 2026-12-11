@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutDashboard, LogOut, Menu, Settings, X } from 'lucide-react';
+import { Bell, CalendarDays, CalendarPlus, LayoutDashboard, LogOut, Menu, Settings, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { api, errorMessage } from '../api';
@@ -8,6 +8,8 @@ import { Brand } from './Brand';
 const links = [
   { path: '/', label: 'Dashboard', Icon: LayoutDashboard },
   { path: '/calendar', label: 'Calendar', Icon: CalendarDays },
+  { path: '/events', label: 'Events', Icon: CalendarPlus },
+  { path: '/notifications', label: 'Notifications', Icon: Bell },
   { path: '/settings', label: 'Settings', Icon: Settings },
 ];
 
@@ -37,7 +39,7 @@ export function Layout() {
     <aside id="workspace-nav" className={'sidebar' + (menuOpen ? ' open' : '')}>
       <Brand />
       <nav aria-label="Workspace">
-        {links.map(({ path, label, Icon }) => <NavLink key={path} end to={path} onClick={() => setMenuOpen(false)}>
+        {links.map(({ path, label, Icon }) => <NavLink key={path} end={path === '/'} to={path} onClick={() => setMenuOpen(false)}>
           <Icon size={18} />{label}
         </NavLink>)}
       </nav>
@@ -55,7 +57,7 @@ export function Layout() {
           aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} onClick={() => setMenuOpen(!menuOpen)}>
           {menuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <span>{links.find((link) => link.path === pathname)?.label ?? (pathname.startsWith('/day/') ? 'My Day' : 'LifeOS')}</span>
+        <span>{links.find((link) => link.path === pathname || pathname.startsWith(link.path + '/'))?.label ?? (pathname.startsWith('/day/') ? 'My Day' : 'LifeOS')}</span>
       </header>
       <main id="content" className="content" tabIndex={-1}>
         {error && <p className="error" role="alert">{error}</p>}

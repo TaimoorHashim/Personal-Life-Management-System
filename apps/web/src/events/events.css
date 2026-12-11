@@ -1,0 +1,17 @@
+.event-form { max-width: 46rem; margin-bottom: .5rem; }
+.event-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.event-form textarea { width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .55rem .65rem; background: var(--surface); }
+.reminder-presets { display: flex; flex-wrap: wrap; gap: .65rem 1rem; }
+.reminder-presets legend { font-weight: 650; margin-bottom: .4rem; }
+.reminder-presets label { display: flex; align-items: center; gap: .35rem; }
+.reminder-presets input[type=checkbox] { width: 1rem; min-height: auto; }
+.event-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .45rem; align-items: center; padding: .65rem 0; }
+.event-list li + li { border-top: 1px solid var(--line); }
+.event-title { font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+.event-title:hover { text-decoration: underline; }
+.event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.event-list .muted { font-size: .83rem; }
+.notification-panel { margin-bottom: 1rem; }
+.notification-panel h2 { margin-bottom: .35rem; }
+.page-heading:has(> .primary) { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
+@media (max-width: 550px) { .event-fields { grid-template-columns: 1fr; } }

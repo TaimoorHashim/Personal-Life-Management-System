@@ -6,7 +6,7 @@
                        "packages/*"
                    ],
     "scripts":  {
-                    "dev":  "concurrently -k \"npm run dev -w @lifeos/api\" \"npm run dev -w @lifeos/web\"",
+                    "dev":  "concurrently -k \"npm run dev -w @lifeos/api\" \"npm run dev -w @lifeos/web\" \"npm run dev:worker -w @lifeos/api\"",
                     "build":  "npm run build --workspaces --if-present",
                     "test":  "npm test --workspaces --if-present",
                     "db:generate":  "npm run generate -w @lifeos/db",

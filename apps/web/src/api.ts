@@ -7,6 +7,9 @@ const messages: Record<string, string> = {
   CONFLICT: 'That record already exists.',
   EMAIL_EXISTS: 'An account with that email already exists.',
   NOT_FOUND: 'That record is unavailable.',
+  INVALID_EVENT_SCHEDULE: 'Check the event start, end and repeat dates. Series can repeat for up to two years.',
+  CALENDAR_RANGE_TOO_DENSE: 'This period has too many events to display at once. Choose a smaller view.',
+  CHANNEL_UNAVAILABLE: 'This delivery channel is unavailable.',
   AUTH_REQUIRED: 'Sign in to continue.',
   RATE_LIMITED: 'Too many requests. Try again in a few minutes.',
 };

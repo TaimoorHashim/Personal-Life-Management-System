@@ -27,6 +27,11 @@
 .calendar-dots small { font-size: .58rem; line-height: 1; }
 .mark-dot { display: inline-block; background: var(--accent); width: .5rem; height: .5rem; flex: 0 0 auto; border-radius: 50%; }
 .calendar-dots .mark-dot { width: .33rem; height: .33rem; }
+.calendar-dots .event-dot { border-radius: 1px; }
+.day-events { display: grid; gap: .4rem; }
+.day-events li { border-bottom: 1px solid var(--line); padding: .35rem 0; overflow-wrap: anywhere; }
+.day-events a { color: var(--accent); font-weight: 700; }
+.day-events .muted { font-size: .8rem; }
 .day-summary { display: grid; gap: .65rem; }
 .day-summary-title { display: flex; align-items: center; gap: .5rem; }
 .day-summary-title svg { flex-shrink: 0; color: var(--accent); }

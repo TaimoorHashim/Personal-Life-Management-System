@@ -6,6 +6,7 @@ import test from 'node:test';
 import { PrismaClient } from '@lifeos/db';
 import { createApp } from '../src/app.ts';
 import { readConfig } from '../src/config.ts';
+import { processDeliveries, publishReminders } from '../src/reminder-worker.ts';
 
 test('production config rejects insecure origin and invalid secrets', () => {
   const config = {
@@ -129,6 +130,60 @@ test('foundation works against a migrated MySQL test database', async (context) 
   assert.equal((await send(markPath, { method: 'DELETE', cookie: secondCookie })).status, 404);
   assert.equal((await send(markPath, { method: 'DELETE', cookie: firstCookie })).status, 204);
   assert.deepEqual(await (await send(calendarRange, { cookie: firstCookie })).json(), { marks: [] });
+
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const following = new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+  const body = {
+    title: 'Reminder integration fixture', startLocal: day + 'T09:00', endLocal: day + 'T10:00',
+    location: '', description: '', priority: 'HIGH', recurrence: 'NONE', repeatUntil: null,
+    categoryId: custom.id, offsets: [15, 15],
+  };
+  assert.equal((await send('/events', { method: 'POST', cookie: firstCookie,
+    body: { ...body, categoryId: secondCategories[0].id } })).status, 404);
+  const createdEvent = await send('/events', { method: 'POST', cookie: firstCookie, body });
+  assert.equal(createdEvent.status, 201);
+  const event = await createdEvent.json();
+  assert.deepEqual(event.offsets, [15]);
+  assert.equal((await send('/events/' + event.id, { cookie: secondCookie })).status, 404);
+  const eventRange = '/events/occurrences?start=' + day + '&end=' + following;
+  const { occurrences } = await (await send(eventRange, { cookie: firstCookie })).json();
+  assert.equal(occurrences.length, 1);
+  assert.deepEqual(await (await send(eventRange, { cookie: secondCookie })).json(), { occurrences: [] });
+  const occurrencePath = '/events/occurrences/' + occurrences[0].id;
+  assert.equal((await send(occurrencePath, { method: 'PATCH', cookie: secondCookie, body: { completed: true } })).status, 404);
+  await db.userSettings.update({ where: { userId: user.id }, data: { emailReminders: true } });
+  const delivery = { push: null, email: {
+    RESEND_API_KEY: 'fake-test-token', REMINDER_EMAIL_FROM: 'fixture@example.test', REMINDER_EMAIL_USER_ID: user.id,
+  } };
+  const due = new Date(occurrences[0].startsAt);
+  await Promise.all([publishReminders(db, delivery, due), publishReminders(db, delivery, due)]);
+  const history = await (await send('/notifications', { cookie: firstCookie })).json();
+  assert.equal(history.items.length, 1);
+  assert.equal(history.unread, 1);
+  assert.equal((await send('/notifications/' + history.items[0].id + '/read', { method: 'PATCH', cookie: secondCookie })).status, 404);
+  assert.equal((await send('/notifications/' + history.items[0].id + '/read', { method: 'PATCH', cookie: firstCookie })).status, 204);
+  assert.equal((await (await send('/notifications', { cookie: firstCookie })).json()).unread, 0);
+  const item = await db.notificationDelivery.findFirstOrThrow({ where: { notificationId: history.items[0].id } });
+  let sends = 0;
+  await Promise.all([1, 2].map(() => processDeliveries(db, delivery, async () => {
+    sends++;
+    return { outcome: 'TRANSPORT_ERROR', retry: true };
+  }, due)));
+  assert.equal(sends, 1);
+  const retry = await db.notificationDelivery.findUniqueOrThrow({ where: { id: item.id } });
+  assert.equal(retry.state, 'PENDING');
+  await processDeliveries(db, delivery, async () => ({ outcome: 'ACCEPTED', providerId: 'test-provider-id' }), retry.availableAt);
+  const delivered = await db.notificationDelivery.findUniqueOrThrow({ where: { id: item.id }, include: { history: true } });
+  assert.equal(delivered.state, 'SENT');
+  assert.equal(delivered.history.length, 2);
+
+  assert.equal((await send(occurrencePath, { method: 'PATCH', cookie: firstCookie, body: { completed: true } })).status, 204);
+  assert.equal((await send('/events/' + event.id, { method: 'PUT', cookie: firstCookie, body: { ...body, title: 'Edited' } })).status, 200);
+  const edited = await (await send(eventRange, { cookie: firstCookie })).json();
+  assert.equal(edited.occurrences.length, 1);
+  assert.ok(edited.occurrences[0].completedAt);
+  assert.equal((await send('/events/' + event.id, { method: 'DELETE', cookie: firstCookie })).status, 204);
+  assert.deepEqual(await (await send(eventRange, { cookie: firstCookie })).json(), { occurrences: [] });
 
   const refresh = await send('/auth/refresh', { method: 'POST', cookie: firstCookie });
   assert.equal(refresh.status, 204);

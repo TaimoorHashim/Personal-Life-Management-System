@@ -10,6 +10,7 @@ import { calendarApi, type Category, type Mark } from '../calendar/api';
 import { calendarDate, isDate, todayIn } from '../calendar/dates';
 import { DaySummary } from '../calendar/DaySummary';
 import { useSession } from '../session';
+import { eventApi, localWallTime, type Occurrence } from '../events/api';
 import '../calendar/calendar.css';
 
 const plugins = [multiMonth, dayGrid, timeGrid];
@@ -22,6 +23,7 @@ function useCalendarData(range: Range | undefined) {
   const { setUser } = useSession();
   const [categories, setCategories] = useState<Category[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
   const [loadedRange, setLoadedRange] = useState<Range>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,9 +44,13 @@ function useCalendarData(range: Range | undefined) {
   useEffect(() => {
     if (!range) return;
     const controller = new AbortController();
-    calendarApi.range(range.start, range.end, controller.signal).then((result) => {
+    Promise.all([
+      calendarApi.range(range.start, range.end, controller.signal),
+      eventApi.range(range.start, range.end, controller.signal),
+    ]).then(([result, events]) => {
       if (controller.signal.aborted) return;
       setMarks(result.marks);
+      setOccurrences(events.occurrences);
       setLoadedRange(range);
     }).catch((cause) => {
       if (controller.signal.aborted) return;
@@ -52,6 +58,7 @@ function useCalendarData(range: Range | undefined) {
       else {
         setError(errorMessage(cause));
         setMarks([]);
+        setOccurrences([]);
         setLoadedRange(range);
       }
     });
@@ -75,7 +82,8 @@ function useCalendarData(range: Range | undefined) {
   }
 
   return {
-    categories, marks: range === loadedRange ? marks : [], loading: !range || range !== loadedRange,
+    categories, marks: range === loadedRange ? marks : [], occurrences: range === loadedRange ? occurrences : [],
+    loading: !range || range !== loadedRange,
     error, busy, mutate, retry: () => {
       setError('');
       setLoadedRange(undefined);
@@ -91,8 +99,9 @@ export default function CalendarPage() {
   const navigate = useNavigate();
   const calendar = useRef<FullCalendar>(null);
   const [range, setRange] = useState<Range>();
-  const { categories, marks, loading, error, busy, mutate, retry } = useCalendarData(range);
-  const today = todayIn(user?.settings.timeZone ?? 'Asia/Karachi');
+  const { categories, marks, occurrences, loading, error, busy, mutate, retry } = useCalendarData(range);
+  const timeZone = user?.settings.timeZone ?? 'Asia/Karachi';
+  const today = todayIn(timeZone);
   const dateQuery = query.get('date');
   const selected = isDate(routeDate) ? routeDate : isDate(dateQuery) ? dateQuery : today;
   const viewQuery = query.get('view');
@@ -122,6 +131,24 @@ export default function CalendarPage() {
     return result;
   }, [marks]);
   const categoryMap = useMemo(() => new Map(categories.map((item) => [item.id, item])), [categories]);
+  const events = useMemo(() => occurrences.map((event) => ({
+    ...event, start: localWallTime(event.startsAt, timeZone), end: localWallTime(event.endsAt, timeZone),
+  })), [occurrences, timeZone]);
+  const scheduledDates = useMemo(() => {
+    const days = new Set<string>();
+    if (!range) return days;
+    for (const event of events) {
+      const start = event.start.slice(0, 10);
+      const end = event.end.slice(0, 10);
+      const day = new Date((start < range.start ? range.start : start) + 'T00:00:00Z');
+      for (let value = calendarDate(day); value < range.end &&
+        (value < end || (value === end && event.end > value + 'T00:00')); value = calendarDate(day)) {
+        days.add(value);
+        day.setUTCDate(day.getUTCDate() + 1);
+      }
+    }
+    return days;
+  }, [events, range]);
 
   if (routeDate !== undefined && !isDate(routeDate)) return <Navigate to={'/day/' + today} replace />;
 
@@ -193,26 +220,39 @@ export default function CalendarPage() {
           dayCellContent={({ date, dayNumberText }) => {
             const day = calendarDate(date);
             const items = byDate.get(day) ?? [];
-            return <span className="calendar-day-number">{dayNumberText}{items.length > 0 && <span className="calendar-dots"
-              aria-label={items.map((item) => categoryMap.get(item.categoryId)?.name ?? 'Marked date').join(', ')}>
+            return <span className="calendar-day-number">{dayNumberText}{(items.length > 0 || scheduledDates.has(day)) && <span className="calendar-dots"
+              aria-label={[...items.map((item) => categoryMap.get(item.categoryId)?.name ?? 'Marked date'),
+                ...(scheduledDates.has(day) ? ['Scheduled events'] : [])].join(', ')}>
               {items.slice(0, 3).map((item) => <span key={item.id} className="mark-dot" aria-hidden="true"
                 style={{ backgroundColor: categoryMap.get(item.categoryId)?.color }} />)}
               {items.length > 3 && <small aria-hidden="true">+{items.length - 3}</small>}
+              {scheduledDates.has(day) && <span className="mark-dot event-dot" aria-hidden="true" />}
             </span>}</span>;
           }}
-          events={view === 'week' || view === 'day' ? marks.map((mark) => {
+          dayMaxEvents={3}
+          events={view === 'year' ? [] : [...events.map((event) => ({
+            id: event.id, start: event.start, end: event.end, title: event.title, allDay: false, interactive: true,
+            backgroundColor: 'var(--surface)', textColor: 'var(--text)',
+            borderColor: categoryMap.get(event.categoryId ?? '')?.color ?? 'var(--accent)',
+            extendedProps: { eventId: event.eventId },
+          })), ...(view === 'week' || view === 'day' ? marks.map((mark) => {
             const category = categoryMap.get(mark.categoryId);
             return {
               id: mark.id, start: mark.date, allDay: true, title: mark.label || category?.name || 'Date mark',
               backgroundColor: 'var(--surface)', borderColor: category?.color, textColor: 'var(--text)',
               interactive: true,
             };
-          }) : []}
-          eventClick={({ event }) => setSelection(event.startStr, 'day')}
+          }) : [])]}
+          eventClick={({ event }) => {
+            if (event.extendedProps.eventId) navigate('/events/' + event.extendedProps.eventId + '?date=' + selected);
+            else setSelection(event.startStr, 'day');
+          }}
         />
       </section>
       <DaySummary key={selected} date={selected} marks={byDate.get(selected) ?? []}
         categories={categories} loading={loading} busy={busy}
+        events={events.filter((event) => event.start.slice(0, 10) <= selected && event.end > selected + 'T00:00')}
+        timeZone={timeZone} completeEvent={(id, completed) => mutate(() => eventApi.complete(id, completed))}
         saveMark={(category, label) => mutate(() => calendarApi.saveMark(selected, category, label))}
         deleteMark={(id) => mutate(() => calendarApi.deleteMark(id))}
         addCategory={(name, color) => mutate(() => calendarApi.addCategory(name, color))}

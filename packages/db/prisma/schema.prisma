@@ -23,12 +23,17 @@ model User {
   settings     UserSettings?
   sessions     AuthSession[]
   categories   CalendarCategory[]
+  events Event[]
+  notifications Notification[]
+  pushSubscriptions PushSubscription[]
 }
 
 model UserSettings {
   userId    String   @id @db.Char(36)
   timeZone  String   @default("Asia/Karachi") @db.VarChar(100)
   theme     Theme    @default(SYSTEM)
+  emailReminders Boolean @default(false)
+  pushReminders Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -70,6 +75,7 @@ model CalendarCategory {
   updatedAt DateTime     @updatedAt
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   marks     CalendarMark[]
+  events Event[]
 
   @@unique([userId, id])
   @@unique([userId, name])
@@ -87,4 +93,155 @@ model CalendarMark {
 
   @@unique([userId, date, categoryId])
   @@index([userId, categoryId])
+}
+
+enum EventPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum Recurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum JobState {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum Channel {
+  PUSH
+  EMAIL
+}
+
+model Event {
+  id          String           @id @default(uuid()) @db.Char(36)
+  userId      String           @db.Char(36)
+  categoryId  String?          @db.Char(36)
+  title       String           @db.VarChar(150)
+  description String           @db.Text
+  location    String           @db.VarChar(200)
+  priority    EventPriority    @default(MEDIUM)
+  startLocal  String           @db.VarChar(16)
+  endLocal    String           @db.VarChar(16)
+  timeZone    String           @db.VarChar(100)
+  recurrence  Recurrence       @default(NONE)
+  repeatUntil String?          @db.Char(10)
+  offsets     Json
+  revision    Int              @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    CalendarCategory? @relation(fields: [userId, categoryId], references: [userId, id], onDelete: Cascade)
+  occurrences EventOccurrence[]
+
+  @@unique([userId, id])
+  @@index([userId, deletedAt, createdAt])
+}
+
+model EventOccurrence {
+  id          String     @id @default(uuid()) @db.Char(36)
+  userId      String     @db.Char(36)
+  eventId     String     @db.Char(36)
+  revision    Int
+  startsAt    DateTime
+  endsAt      DateTime
+  completedAt DateTime?
+  event       Event      @relation(fields: [userId, eventId], references: [userId, id], onDelete: Cascade)
+  reminders   Reminder[]
+
+  @@unique([userId, id])
+  @@unique([eventId, revision, startsAt])
+  @@index([userId, startsAt])
+  @@index([userId, endsAt])
+  @@index([userId, eventId])
+}
+
+model Reminder {
+  id            String          @id @default(uuid()) @db.Char(36)
+  userId        String          @db.Char(36)
+  occurrenceId  String          @db.Char(36)
+  offsetMinutes Int
+  dueAt         DateTime
+  processedAt   DateTime?
+  occurrence    EventOccurrence @relation(fields: [userId, occurrenceId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([occurrenceId, offsetMinutes])
+  @@index([processedAt, dueAt])
+  @@index([userId, occurrenceId])
+}
+
+model Notification {
+  id          String                 @id @default(uuid()) @db.Char(36)
+  userId      String                 @db.Char(36)
+  eventId     String                 @db.Char(36)
+  startsAt    DateTime
+  offsetMinutes Int
+  title       String                 @db.VarChar(150)
+  readAt      DateTime?
+  createdAt   DateTime               @default(now())
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries  NotificationDelivery[]
+
+  @@unique([userId, id])
+  @@unique([eventId, startsAt, offsetMinutes])
+  @@index([userId, createdAt, id])
+}
+
+model PushSubscription {
+  id           String   @id @default(uuid()) @db.Char(36)
+  userId       String   @db.Char(36)
+  endpoint     String   @db.VarChar(2048)
+  endpointHash String   @unique @db.Char(64)
+  p256dh       String   @db.VarChar(100)
+  auth         String   @db.VarChar(40)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model NotificationDelivery {
+  id             String       @id @default(uuid()) @db.Char(36)
+  userId         String       @db.Char(36)
+  notificationId String       @db.Char(36)
+  channel        Channel
+  destination    String       @db.Char(36)
+  state          JobState     @default(PENDING)
+  attempts       Int          @default(0)
+  availableAt    DateTime     @default(now())
+  leaseUntil     DateTime?
+  leaseToken     String?      @db.Char(36)
+  providerId     String?      @db.VarChar(200)
+  lastOutcome    String?      @db.VarChar(60)
+  updatedAt      DateTime     @updatedAt
+  notification   Notification @relation(fields: [userId, notificationId], references: [userId, id], onDelete: Cascade)
+  history        DeliveryAttempt[]
+
+  @@unique([notificationId, channel, destination])
+  @@index([state, availableAt])
+  @@index([state, leaseUntil])
+  @@index([userId, notificationId])
+}
+
+model DeliveryAttempt {
+  deliveryId String               @db.Char(36)
+  number     Int
+  startedAt  DateTime             @default(now())
+  endedAt    DateTime?
+  outcome    String?              @db.VarChar(60)
+  delivery   NotificationDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@id([deliveryId, number])
 }
