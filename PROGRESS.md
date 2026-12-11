@@ -17,7 +17,7 @@
 
 ## Pending features
 
-- Phases 3–8: calendar, events and reminders, goals and tasks, planner and habits, dashboard, global search and quick add, release testing.
+- Phases 4–8: events and reminders, goals and tasks, planner and habits, dashboard, global search and quick add, release testing.
 
 ## Technical decisions
 
@@ -37,3 +37,13 @@
 - Both production builds and both test cases passed. The integration case exercises authentication, duplicate email, password storage, validation, Origin checks, refresh rotation and reuse, logout, settings persistence and cross-account isolation. The local web URL and proxied database health endpoint returned HTTP 200.
 - Open verification item: desktop and mobile visual checks could not run because the computer-use browser host and native pipe were unavailable.
 - Next phase: annual, month, week and day calendar views, date navigation, calendar marks and user-level verification.
+
+## Phase 3 calendar
+
+- Implemented FullCalendar year, month, week and day views, previous/next navigation, a direct date picker, and Today highlighting based on account time zone. Date links open a dedicated My Day summary. Users can create custom categories and add, edit or remove marks.
+- Added frontend calendar routes, styles and date tests in `apps/web`, calendar and category handlers in `apps/api`, and the Prisma schema and calendar migration in `packages/db`.
+- Applied additive migration `202612100002_calendar` to the test and local databases. It creates CalendarCategory and CalendarMark and provisions standard categories for existing accounts. New accounts receive those categories during registration. Prisma detected no schema drift.
+- Added GET `/api/v1/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD`, PUT `/api/v1/calendar/marks`, DELETE `/api/v1/calendar/marks/:id`, and GET and POST `/api/v1/categories`. Ranges use an inclusive start and exclusive end.
+- Production builds and API and date tests passed. Coverage includes leap day, year and time-zone boundaries, invalid or oversized ranges, mark creation and editing, and cross-account read/write isolation.
+- Desktop and mobile visual verification remains open because the browser automation host was unavailable. The My Day summary currently displays calendar marks. Scheduled items will appear as their modules are implemented.
+- Next phase: event CRUD, recurring events, reminder scheduling, and the notification center.

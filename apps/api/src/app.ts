@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import type { PrismaClient } from '@lifeos/db';
 import { createAuth } from './auth.ts';
+import { createCalendar } from './calendar.ts';
 import { type Config } from './config.ts';
 import { handleError, HttpError, identifyRequest } from './http.ts';
 import { createSettings } from './settings.ts';
@@ -37,6 +38,9 @@ export function createApp(db: PrismaClient, config: Config) {
   });
   app.use('/api/v1/auth', auth.router);
   app.use('/api/v1/settings', createSettings(db, auth.requireUser));
+  const { calendar, categories } = createCalendar(db, auth.requireUser);
+  app.use('/api/v1/calendar', calendar);
+  app.use('/api/v1/categories', categories);
   app.use((_request, _response, next) => next(new HttpError(404, 'NOT_FOUND')));
   app.use(handleError);
   return app;

@@ -4,7 +4,9 @@ export type User = { id: string; name: string; email: string; settings: Settings
 const messages: Record<string, string> = {
   INVALID_INPUT: 'Check the information you entered.',
   INVALID_CREDENTIALS: 'Enter a valid email address and password.',
-  CONFLICT: 'An account with that email already exists.',
+  CONFLICT: 'That record already exists.',
+  EMAIL_EXISTS: 'An account with that email already exists.',
+  NOT_FOUND: 'That record is unavailable.',
   AUTH_REQUIRED: 'Sign in to continue.',
   RATE_LIMITED: 'Too many requests. Try again in a few minutes.',
 };
@@ -28,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return result as T;
 }
 
-async function authenticated<T>(path: string, init?: RequestInit) {
+export async function authenticated<T>(path: string, init?: RequestInit) {
   try {
     return await request<T>(path, init);
   } catch (error) {
@@ -66,7 +68,12 @@ export const api = {
   me: () => authenticated<User>('/auth/me'),
   signIn: (data: { email: string; password: string; name?: string }, register: boolean) => request<User>(
     register ? '/auth/register' : '/auth/login', { method: 'POST', body: JSON.stringify(data) },
-  ),
+  ).catch((error) => {
+    if (register && error instanceof ApiError && error.status === 409) {
+      throw new ApiError(409, 'EMAIL_EXISTS');
+    }
+    throw error;
+  }),
   signOut: () => request<void>('/auth/logout', { method: 'POST' }),
   saveSettings: (settings: Settings) => authenticated<Settings>(
     '/settings', { method: 'PATCH', body: JSON.stringify(settings) },

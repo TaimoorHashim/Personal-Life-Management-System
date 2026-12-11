@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
@@ -6,6 +7,9 @@ import { Dashboard } from './routes/Dashboard';
 import { SettingsPage } from './routes/SettingsPage';
 import { SessionProvider, useSession } from './session';
 import './styles.css';
+
+const CalendarPage = lazy(() => import('./routes/CalendarPage'));
+const calendarRoute = <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage /></Suspense>;
 
 function App() {
   const { user, error, reload } = useSession();
@@ -19,6 +23,8 @@ function App() {
     <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage key="register" register />} />
     <Route element={user ? <Layout /> : <Navigate to="/login" replace />}>
       <Route index element={<Dashboard />} />
+      <Route path="calendar" element={calendarRoute} />
+      <Route path="day/:date" element={calendarRoute} />
       <Route path="settings" element={<SettingsPage />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />

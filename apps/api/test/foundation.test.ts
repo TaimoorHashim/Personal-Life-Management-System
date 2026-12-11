@@ -89,6 +89,47 @@ test('foundation works against a migrated MySQL test database', async (context) 
   assert.deepEqual(await (await patch(settings)).json(), settings);
   assert.deepEqual(await (await send('/settings', { cookie: secondCookie })).json(), { timeZone: 'Asia/Karachi', theme: 'SYSTEM' });
 
+  const calendarRange = '/calendar?start=2028-02-28&end=2028-03-01';
+  assert.equal((await send(calendarRange)).status, 401);
+  for (const bounds of [
+    'start=2027-02-29&end=2027-03-01',
+    'start=2028-03-01&end=2028-02-28',
+    'start=2027-01-01&end=2029-01-01',
+  ]) {
+    assert.equal((await send('/calendar?' + bounds, { cookie: firstCookie })).status, 400);
+  }
+
+  const firstCategories = await (await send('/categories', { cookie: firstCookie })).json();
+  const secondCategories = await (await send('/categories', { cookie: secondCookie })).json();
+  assert.equal(firstCategories.length, 7);
+  assert.equal(secondCategories.length, 7);
+  assert.equal(firstCategories.some((category: { id: string }) => category.id === secondCategories[0].id), false);
+  const categoryResponse = await send('/categories', {
+    method: 'POST', cookie: firstCookie, body: { name: 'Leap day plans', color: '#5841ad' },
+  });
+  assert.equal(categoryResponse.status, 201);
+  const custom = await categoryResponse.json();
+  assert.equal(custom.kind, 'CUSTOM');
+  const saveMark = (categoryId: string, label: string) => send('/calendar/marks', {
+    method: 'PUT', cookie: firstCookie, body: { date: '2028-02-29', categoryId, label },
+  });
+  assert.equal((await saveMark(secondCategories[0].id, 'Cross-account')).status, 404);
+  const createdMark = await saveMark(custom.id, 'Original');
+  assert.equal(createdMark.status, 200);
+  const mark = await createdMark.json();
+  const updatedMark = await (await saveMark(custom.id, 'Updated')).json();
+  assert.equal(updatedMark.id, mark.id);
+  assert.equal(updatedMark.date, '2028-02-29');
+  assert.equal(updatedMark.label, 'Updated');
+  assert.deepEqual(await (await send(calendarRange, { cookie: firstCookie })).json(), { marks: [updatedMark] });
+  assert.deepEqual(await (await send(calendarRange, { cookie: secondCookie })).json(), { marks: [] });
+  assert.deepEqual(await (await send('/calendar?start=2028-02-28&end=2028-02-29',
+    { cookie: firstCookie })).json(), { marks: [] });
+  const markPath = '/calendar/marks/' + mark.id;
+  assert.equal((await send(markPath, { method: 'DELETE', cookie: secondCookie })).status, 404);
+  assert.equal((await send(markPath, { method: 'DELETE', cookie: firstCookie })).status, 204);
+  assert.deepEqual(await (await send(calendarRange, { cookie: firstCookie })).json(), { marks: [] });
+
   const refresh = await send('/auth/refresh', { method: 'POST', cookie: firstCookie });
   assert.equal(refresh.status, 204);
   const rotated = cookies(refresh);

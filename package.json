@@ -8,7 +8,7 @@
     "scripts":  {
                     "dev":  "concurrently -k \"npm run dev -w @lifeos/api\" \"npm run dev -w @lifeos/web\"",
                     "build":  "npm run build --workspaces --if-present",
-                    "test":  "npm test -w @lifeos/api",
+                    "test":  "npm test --workspaces --if-present",
                     "db:generate":  "npm run generate -w @lifeos/db",
                     "db:deploy":  "node scripts/migrate.mjs local",
                     "db:test:deploy":  "node scripts/migrate.mjs test"

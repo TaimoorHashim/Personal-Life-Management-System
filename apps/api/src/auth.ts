@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@lifeos/db';
 import type { Config } from './config.ts';
 import { HttpError } from './http.ts';
+import { defaultCategories } from './calendar-categories.ts';
 
 const accessLifetime = 10 * 60_000;
 const sessionLifetime = 30 * 24 * 60 * 60_000;
@@ -84,7 +85,11 @@ export function createAuth(db: PrismaClient, config: Config) {
     const passwordHash = await hash(password, passwordOptions);
     const { session, user } = await db.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { name, email: address, passwordHash, settings: { create: {} } }, select: publicUser,
+        data: {
+          name, email: address, passwordHash,
+          settings: { create: {} }, categories: { create: defaultCategories },
+        },
+        select: publicUser,
       });
       const session = newSession(user.id);
       await tx.authSession.create({ data: session.data });

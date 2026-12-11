@@ -22,6 +22,7 @@ model User {
   updatedAt    DateTime      @updatedAt
   settings     UserSettings?
   sessions     AuthSession[]
+  categories   CalendarCategory[]
 }
 
 model UserSettings {
@@ -46,4 +47,44 @@ model AuthSession {
 
   @@index([userId, expiresAt])
   @@index([familyId])
+}
+
+enum CategoryKind {
+  IMPORTANT
+  PERSONAL
+  WORK
+  STUDY
+  DEADLINE
+  MILESTONE
+  HOLIDAY
+  CUSTOM
+}
+
+model CalendarCategory {
+  id        String       @id @default(uuid()) @db.Char(36)
+  userId    String       @db.Char(36)
+  name      String       @db.VarChar(60)
+  color     String       @db.Char(7)
+  kind      CategoryKind
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  marks     CalendarMark[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
+}
+
+model CalendarMark {
+  id         String           @id @default(uuid()) @db.Char(36)
+  userId     String           @db.Char(36)
+  categoryId String           @db.Char(36)
+  date       DateTime         @db.Date
+  label      String?          @db.VarChar(100)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  category   CalendarCategory @relation(fields: [userId, categoryId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, date, categoryId])
+  @@index([userId, categoryId])
 }
