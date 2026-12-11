@@ -1,4 +1,4 @@
-﻿# LifeOS development progress
+# LifeOS development progress
 
 ## Phase 1 completed
 
@@ -17,7 +17,7 @@
 
 ## Pending features
 
-- Phases 2–8: foundation, calendar, events and reminders, goals and tasks, planner and habits, dashboard, global search and quick add, release testing.
+- Phases 3–8: calendar, events and reminders, goals and tasks, planner and habits, dashboard, global search and quick add, release testing.
 
 ## Technical decisions
 
@@ -26,3 +26,14 @@
 - Keep reminder and delivery records durable in MySQL, with separate in-app, push and email delivery.
 - Default to Asia/Karachi and distinguish calendar dates from UTC timestamps.
 - Use explicit completion actions and derive progress from persisted activity.
+
+## Phase 2 foundation
+
+- Implemented the npm workspace, React/Vite/Tailwind shell, responsive navigation, registration and sign-in, session logout, dashboard welcome and date, and persistent theme and time-zone preferences.
+- Added the Express API with Argon2id password hashing, signed short-lived access JWTs, opaque rotating refresh cookies, session-family revocation, strict Origin checks, validation, request IDs, structured logs and in-process rate limits.
+- Added root configuration, lockfile and setup instructions, the web routes in `apps/web/src`, API modules and integration tests in `apps/api`, and the Prisma schema and migration in `packages/db`.
+- Verified administrative authentication to MySQL 8.0.46. Created the dedicated `lifeos` and `lifeos_test` databases with distinct runtime, migration and test accounts. Applied migration `202612100001_foundation` to test first and then local. It adds User, UserSettings and AuthSession. Prisma reported no schema drift on the test database.
+- API routes under `/api/v1` are GET health, POST auth/register, POST auth/login, POST auth/refresh, POST auth/logout, GET auth/me, and GET and PATCH settings.
+- Both production builds and both test cases passed. The integration case exercises authentication, duplicate email, password storage, validation, Origin checks, refresh rotation and reuse, logout, settings persistence and cross-account isolation. The local web URL and proxied database health endpoint returned HTTP 200.
+- Open verification item: desktop and mobile visual checks could not run because the computer-use browser host and native pipe were unavailable.
+- Next phase: annual, month, week and day calendar views, date navigation, calendar marks and user-level verification.

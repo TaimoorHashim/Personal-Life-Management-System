@@ -1,0 +1,26 @@
+{
+    "name":  "@lifeos/api",
+    "private":  true,
+    "type":  "module",
+    "scripts":  {
+                    "dev":  "node --env-file=../../.env --watch src/server.ts",
+                    "start":  "node dist/server.js",
+                    "build":  "tsc -p tsconfig.json",
+                    "test":  "node --test test/*.test.ts"
+                },
+    "dependencies":  {
+                         "@lifeos/db":  "*",
+                         "argon2":  "^0.44.0",
+                         "cookie-parser":  "^1.4.7",
+                         "express":  "^5.1.0",
+                         "express-rate-limit":  "^8.1.0",
+                         "helmet":  "^8.1.0",
+                         "jose":  "^6.1.0",
+                         "zod":  "^4.1.0"
+                     },
+    "devDependencies":  {
+                            "@types/cookie-parser":  "^1.4.9",
+                            "@types/express":  "^5.0.3",
+                            "@types/node":  "^24.0.0"
+                        }
+}

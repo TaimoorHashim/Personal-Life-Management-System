@@ -1,0 +1,20 @@
+{
+    "name":  "lifeos",
+    "private":  true,
+    "workspaces":  [
+                       "apps/*",
+                       "packages/*"
+                   ],
+    "scripts":  {
+                    "dev":  "concurrently -k \"npm run dev -w @lifeos/api\" \"npm run dev -w @lifeos/web\"",
+                    "build":  "npm run build --workspaces --if-present",
+                    "test":  "npm test -w @lifeos/api",
+                    "db:generate":  "npm run generate -w @lifeos/db",
+                    "db:deploy":  "node scripts/migrate.mjs local",
+                    "db:test:deploy":  "node scripts/migrate.mjs test"
+                },
+    "devDependencies":  {
+                            "concurrently":  "^9.2.1",
+                            "typescript":  "~5.9.3"
+                        }
+}

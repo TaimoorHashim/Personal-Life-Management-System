@@ -1,8 +1,8 @@
-﻿# LifeOS architecture
+# LifeOS architecture
 
 ## Environment and scope
 
-The workspace at `D:\2027` was empty at inspection and had no Git repository. The Windows host has Node.js 24.15.0, npm 12.2.3, Git, Docker CLI, and a running MySQL80 service. TCP port 3306 is reachable on localhost. The MySQL client is installed under Program Files. Account authentication, the server patch level, and database inventory remain unverified.
+The workspace at `D:\2027` was empty at inspection and had no Git repository. The Windows host has Node.js 24.15.0, npm 12.2.3, Git, Docker CLI, and a running MySQL80 service. TCP port 3306 is reachable on localhost. The MySQL client is installed under Program Files. Phase 2 verified MySQL 8.0.46 and administrative authentication. It checked for the proposed schema names before provisioning isolated application and test databases.
 
 Use local MySQL with a dedicated `lifeos` database and separate migration and runtime accounts. Use `lifeos_test` for integration tests. Review migration SQL before applying it. Keep database URLs, signing keys, Web Push credentials and mail settings in ignored environment files for development and in deployment secrets for production.
 

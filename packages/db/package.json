@@ -1,0 +1,1 @@
+{"name":"@lifeos/db","private":true,"type":"module","exports":"./index.js","scripts":{"generate":"prisma generate","deploy":"prisma migrate deploy"},"dependencies":{"@prisma/client":"6.19.0"},"devDependencies":{"prisma":"6.19.0"}}
