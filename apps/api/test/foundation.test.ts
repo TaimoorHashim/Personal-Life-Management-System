@@ -278,7 +278,9 @@ test('foundation works against a migrated MySQL test database', async (context) 
     RESEND_API_KEY: 'fake-test-token', REMINDER_EMAIL_FROM: 'fixture@example.test', REMINDER_EMAIL_USER_ID: user.id,
   } };
   const due = new Date(occurrences[0].startsAt);
-  await Promise.all([publishReminders(db, delivery, due), publishReminders(db, delivery, due)]);
+  const publications = await Promise.all([publishReminders(db, delivery, due), publishReminders(db, delivery, due)]);
+  assert.equal(publications.reduce((sum, batch) => sum + batch.published, 0), 1);
+  assert.equal(publications.reduce((sum, batch) => sum + batch.queued, 0), 1);
   const history = await (await send('/notifications', { cookie: firstCookie })).json();
   assert.equal(history.items.length, 1);
   assert.equal(history.unread, 1);
@@ -294,10 +296,32 @@ test('foundation works against a migrated MySQL test database', async (context) 
   assert.equal(sends, 1);
   const retry = await db.notificationDelivery.findUniqueOrThrow({ where: { id: item.id } });
   assert.equal(retry.state, 'PENDING');
-  await processDeliveries(db, delivery, async () => ({ outcome: 'ACCEPTED', providerId: 'test-provider-id' }), retry.availableAt);
-  const delivered = await db.notificationDelivery.findUniqueOrThrow({ where: { id: item.id }, include: { history: true } });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const stalled = processDeliveries(db, delivery, async () => {
+    entered.resolve();
+    await release.promise;
+    return { outcome: 'ACCEPTED', providerId: 'stale-provider-id' };
+  }, retry.availableAt);
+  try {
+    await Promise.race([entered.promise, stalled.then(() => { throw new Error('Expected a claimed delivery'); })]);
+    const leased = await db.notificationDelivery.findUniqueOrThrow({ where: { id: item.id } });
+    assert.ok(leased.leaseUntil);
+    const reclaimed = await processDeliveries(db, delivery,
+      async () => ({ outcome: 'ACCEPTED', providerId: 'test-provider-id' }), leased.leaseUntil);
+    assert.equal(reclaimed.recovered, 1);
+    assert.equal(reclaimed.sent, 1);
+  } finally {
+    release.resolve();
+    assert.equal((await stalled).fenced, 1);
+  }
+  const delivered = await db.notificationDelivery.findUniqueOrThrow({
+    where: { id: item.id }, include: { history: { orderBy: { number: 'asc' } } },
+  });
   assert.equal(delivered.state, 'SENT');
-  assert.equal(delivered.history.length, 2);
+  assert.equal(delivered.providerId, 'test-provider-id');
+  assert.deepEqual(delivered.history.map((attempt: { outcome: string | null }) => attempt.outcome),
+    ['TRANSPORT_ERROR', 'LEASE_EXPIRED', 'ACCEPTED']);
 
   assert.equal((await send(occurrencePath, { method: 'PATCH', cookie: firstCookie, body: { completed: true } })).status, 204);
   assert.equal((await send('/events/' + event.id, { method: 'PUT', cookie: firstCookie, body: { ...body, title: 'Edited' } })).status, 200);

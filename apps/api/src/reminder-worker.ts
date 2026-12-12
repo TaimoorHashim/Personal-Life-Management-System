@@ -17,8 +17,9 @@ export async function publishReminders(db: PrismaClient, config: DeliveryConfig,
     take: 100, orderBy: { dueAt: 'asc' },
     select: { id: true, occurrence: { select: { eventId: true } } },
   });
+  const stats = { scanned: ready.length, published: 0, queued: 0 };
   for (const candidate of ready) {
-    await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       // Event edits and reminder publication take the same row lock first.
       await tx.$queryRaw`SELECT id FROM Event WHERE id = ${candidate.occurrence.eventId} FOR UPDATE`;
       const reminder = await tx.reminder.findUnique({
@@ -48,8 +49,14 @@ export async function publishReminders(db: PrismaClient, config: DeliveryConfig,
         deliveries.push(...subscriptions.map(({ id }) => ({ ...common, channel: 'PUSH' as const, destination: id })));
       }
       if (deliveries.length) await tx.notificationDelivery.createMany({ data: deliveries });
+      return deliveries.length;
     }, transaction);
+    if (result !== undefined) {
+      stats.published++;
+      stats.queued += result;
+    }
   }
+  return stats;
 }
 
 function readyAt(now: Date): Prisma.NotificationDeliveryWhereInput {
@@ -58,6 +65,7 @@ function readyAt(now: Date): Prisma.NotificationDeliveryWhereInput {
 
 export async function processDeliveries(db: PrismaClient, config: DeliveryConfig, send: Send, now = new Date()) {
   const candidates = await db.notificationDelivery.findMany({ where: readyAt(now), take: 20, orderBy: { availableAt: 'asc' } });
+  const stats = { scanned: candidates.length, claimed: 0, recovered: 0, sent: 0, retried: 0, failed: 0, cancelled: 0, fenced: 0 };
   for (const candidate of candidates) {
     const startedAt = new Date(Math.max(Date.now(), now.getTime()));
     const leaseToken = randomUUID();
@@ -70,16 +78,22 @@ export async function processDeliveries(db: PrismaClient, config: DeliveryConfig
         data: terminal ? { state: 'FAILED', lastOutcome: 'LEASE_EXPIRED', leaseUntil: null, leaseToken: null }
           : { state: 'PROCESSING', attempts: number, leaseToken, leaseUntil: new Date(startedAt.getTime() + leaseMs) },
       });
-      if (!count) return false;
+      if (!count) return 'skipped';
       if (candidate.state === 'PROCESSING') await tx.deliveryAttempt.updateMany({
         where: { deliveryId: candidate.id, number: candidate.attempts, endedAt: null },
         data: { endedAt: startedAt, outcome: 'LEASE_EXPIRED' },
       });
-      if (terminal) return false;
+      if (terminal) return 'exhausted';
       await tx.deliveryAttempt.create({ data: { deliveryId: candidate.id, number, startedAt } });
-      return true;
+      return 'claimed';
     }, transaction);
-    if (!claimed) continue;
+    if (claimed === 'skipped') continue;
+    if (claimed === 'exhausted') {
+      stats.failed++;
+      continue;
+    }
+    stats.claimed++;
+    if (candidate.state === 'PROCESSING') stats.recovered++;
     const notification = await db.notification.findUniqueOrThrow({
       where: { id: candidate.notificationId }, include: { user: { include: { settings: true } } },
     });
@@ -106,8 +120,8 @@ export async function processDeliveries(db: PrismaClient, config: DeliveryConfig
       }
     }
     const finished = new Date(Math.max(Date.now(), startedAt.getTime()));
-    await db.$transaction(async (tx) => {
-      const retry = result.retry && number < retryLimit;
+    const state = await db.$transaction(async (tx) => {
+      const retry = result.outcome !== 'ACCEPTED' && result.outcome !== 'CANCELLED' && result.retry && number < retryLimit;
       const state = result.outcome === 'ACCEPTED' ? 'SENT' : result.outcome === 'CANCELLED' ? 'CANCELLED' : retry ? 'PENDING' : 'FAILED';
       const { count } = await tx.notificationDelivery.updateMany({
         where: { id: candidate.id, leaseToken },
@@ -125,6 +139,15 @@ export async function processDeliveries(db: PrismaClient, config: DeliveryConfig
       if (result.expired && subscription) await tx.pushSubscription.deleteMany({
         where: { id: subscription.id, userId: candidate.userId, updatedAt: subscription.updatedAt },
       });
+      return state;
     }, transaction);
+    switch (state) {
+      case 'SENT': stats.sent++; break;
+      case 'PENDING': stats.retried++; break;
+      case 'FAILED': stats.failed++; break;
+      case 'CANCELLED': stats.cancelled++; break;
+      default: stats.fenced++;
+    }
   }
+  return stats;
 }

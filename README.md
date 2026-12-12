@@ -31,6 +31,8 @@ For production, run `npm.cmd run build`, serve `apps/web/dist` with browser-rout
 
 Delivery status shows provider acceptance. Retries use a lease, backoff and an attempt log. Web Push topic replacement and notification tags reduce duplicates when a provider accepts a request before the worker loses its response.
 
+The worker logs a JSON summary after cycles that find work and about once a minute while idle. The summary includes cycle duration, publication and queue counts, and delivery outcomes such as retries and recovered leases. Failure entries identify the publication or delivery stage and the number of consecutive failed cycles.
+
 Recurring series support daily, weekly, monthly and yearly repetition through an inclusive end date up to two years from the first occurrence. The series keeps the time zone it was created with. Monthly and yearly repetitions skip dates missing from the target month or year. Occurrence completion is an explicit action in My Day.
 
 ## API

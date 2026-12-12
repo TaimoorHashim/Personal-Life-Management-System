@@ -15,12 +15,30 @@ async function main() {
   await db.$connect();
   console.info(JSON.stringify({ event: 'reminder_worker.started', push: !!channels.push, email: !!channels.email }));
   try {
+    let lastReport = performance.now();
+    let consecutiveFailures = 0;
     while (!controller.signal.aborted) {
+      const started = performance.now();
+      let stage = 'publish';
       try {
-        await publishReminders(db, channels);
-        await processDeliveries(db, channels, send);
+        const reminders = await publishReminders(db, channels);
+        stage = 'deliver';
+        const deliveries = await processDeliveries(db, channels, send);
+        const finished = performance.now();
+        if (reminders.scanned || deliveries.scanned || consecutiveFailures || finished - lastReport >= 60_000) {
+          console.info(JSON.stringify({
+            event: 'reminder_worker.cycle_completed', durationMs: Math.round(finished - started),
+            recoveredFromFailures: consecutiveFailures, reminders, deliveries,
+          }));
+          lastReport = finished;
+        }
+        consecutiveFailures = 0;
       } catch {
-        console.error(JSON.stringify({ event: 'reminder_worker.cycle_failed' }));
+        consecutiveFailures++;
+        console.error(JSON.stringify({
+          event: 'reminder_worker.cycle_failed', stage, consecutiveFailures,
+          durationMs: Math.round(performance.now() - started),
+        }));
       }
       await pause(5000, undefined, { signal: controller.signal }).catch(() => {});
     }

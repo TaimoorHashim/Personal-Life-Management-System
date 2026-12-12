@@ -78,3 +78,9 @@
 - Added dashboard shortcuts to My Day, tomorrow's plan and the existing event editor. Calendar marks link to their dates. Goal and milestone links depend on the pending Phase 5 web views.
 - The MySQL integration test covers account isolation, tomorrow grouping, approaching deadlines and milestones, and overdue goals leaving the list when paused.
 - Remaining: global search, quick add beyond events, and task-related dashboard groups once task records are available. Browser visual verification is open.
+
+## Phase 8 started
+
+- Added structured reminder-worker cycle summaries with publication, queue and delivery counts, idle heartbeats, and failure tracking by stage.
+- Extended the MySQL integration test with an expired-lease recovery scenario. A second worker reclaims the delivery, closes the expired attempt, and records acceptance. The stale worker's late result leaves the accepted delivery intact. The test uses a simulated provider.
+- All seven tests and both production builds passed. Remaining Phase 8 checks include retention, range-query performance, browser accessibility and responsive verification, and live push and email delivery.
