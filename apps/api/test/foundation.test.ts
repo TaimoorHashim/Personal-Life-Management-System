@@ -169,6 +169,49 @@ test('foundation works against a migrated MySQL test database', async (context) 
   const nextPlan = await (await planRequest('/planner/' + planDay.add({ days: 1 }).toString(), 'GET')).json();
   assert.deepEqual(nextPlan.habits, []);
 
+  assert.equal((await send('/dashboard')).status, 401);
+  const dashboardTomorrow = planDay.add({ days: 1 }).toString();
+  const dashboardYesterday = planDay.subtract({ days: 1 }).toString();
+  const dashboardEvent = await planRequest('/events', 'POST', {
+    title: 'Tomorrow meeting', description: '', location: '', categoryId: null,
+    priority: 'MEDIUM', recurrence: 'NONE', repeatUntil: null, offsets: [],
+    startLocal: dashboardTomorrow + 'T12:00', endLocal: dashboardTomorrow + 'T13:00',
+  });
+  assert.equal(dashboardEvent.status, 201);
+  const categoriesForDashboard = await (await planRequest('/categories', 'GET')).json() as { id: string; kind: string }[];
+  for (const [kind, label] of [['IMPORTANT', 'Important tomorrow'], ['DEADLINE', 'Submit tomorrow']]) {
+    const categoryId = categoriesForDashboard.find((category) => category.kind === kind)?.id;
+    assert.ok(categoryId);
+    const mark = await planRequest('/calendar/marks', 'PUT', { categoryId, date: dashboardTomorrow, label });
+    assert.equal(mark.status, 200);
+  }
+  const overdueGoal = await createGoal({ title: 'Overdue goal', mode: 'TASKS', endDate: dashboardYesterday });
+  assert.equal(overdueGoal.status, 201);
+  const overdueGoalPath = '/goals/' + (await overdueGoal.json()).id;
+  const upcomingMilestone = await planRequest(overdueGoalPath + '/milestones', 'POST', {
+    title: 'Upcoming milestone', dueDate: dashboardTomorrow,
+  });
+  assert.equal(upcomingMilestone.status, 201);
+  const getDashboard = async (cookie = firstCookie) => {
+    const result = await planRequest('/dashboard', 'GET', undefined, cookie);
+    assert.equal(result.status, 200);
+    return result.json();
+  };
+  const dashboard = await getDashboard();
+  assert.equal(dashboard.tomorrow, dashboardTomorrow);
+  assert.deepEqual(dashboard.tomorrowEvents.map((event: { title: string }) => event.title), ['Tomorrow meeting']);
+  assert.equal(dashboard.importantDates[0].title, 'Important tomorrow');
+  assert.deepEqual(dashboard.approaching.map((item: { kind: string }) => item.kind).sort(), ['DEADLINE', 'MILESTONE']);
+  assert.equal(dashboard.overdue[0].title, 'Overdue goal');
+  const otherDashboard = await getDashboard(secondCookie);
+  for (const group of ['tomorrowEvents', 'importantDates', 'approaching', 'overdue']) {
+    assert.deepEqual(otherDashboard[group], []);
+  }
+  assert.equal((await planRequest(overdueGoalPath + '/status', 'PATCH', { status: 'PAUSED' })).status, 204);
+  const pausedDashboard = await getDashboard();
+  assert.deepEqual(pausedDashboard.overdue, []);
+  assert.deepEqual(pausedDashboard.approaching.map((item: { kind: string }) => item.kind), ['DEADLINE']);
+
   const calendarRange = '/calendar?start=2028-02-28&end=2028-03-01';
   assert.equal((await send(calendarRange)).status, 401);
   for (const bounds of [

@@ -71,3 +71,10 @@
 - Added habit streaks and calendar-week and calendar-month adherence through the selected date, capped at today. New habits start on the account's current date. Archiving takes effect the next day and preserves history.
 - Added GET `/api/v1/planner/:date`, PUT `/api/v1/notes/:date`, POST `/api/v1/habits`, PATCH `/api/v1/habits/:id/archive` and PUT `/api/v1/habits/:id/logs/:date`. Applied `202612110002_planner_habits` to test and local MySQL. The builds and test suite passed.
 - Open: browser visual verification and planner task rescheduling, which depends on the pending Phase 5 task and occurrence model.
+
+## Phase 7 started
+
+- Added the authenticated dashboard API and Never Forget Again panel. It shows tomorrow's events and important dates, deadlines and active goals or milestones due today through seven days ahead, and overdue active goals and milestones.
+- Added dashboard shortcuts to My Day, tomorrow's plan and the existing event editor. Calendar marks link to their dates. Goal and milestone links depend on the pending Phase 5 web views.
+- The MySQL integration test covers account isolation, tomorrow grouping, approaching deadlines and milestones, and overdue goals leaving the list when paused.
+- Remaining: global search, quick add beyond events, and task-related dashboard groups once task records are available. Browser visual verification is open.

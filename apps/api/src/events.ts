@@ -30,7 +30,7 @@ const eventSelect = {
   recurrence: true, repeatUntil: true, offsets: true,
 } satisfies Prisma.EventSelect;
 
-export async function readOccurrences(db: PrismaClient, userId: string, start: string, end: string) {
+export async function readOccurrences(db: PrismaClient, userId: string, start: string, end: string, previewLimit?: number) {
   const settings = await db.userSettings.findUniqueOrThrow({ where: { userId }, select: { timeZone: true } });
   const range = eventRange(start, end, settings.timeZone);
   const rows = await db.$queryRaw<Array<{ id: string; eventId: string; title: string; categoryId: string | null;
@@ -39,7 +39,7 @@ export async function readOccurrences(db: PrismaClient, userId: string, start: s
     FROM EventOccurrence o JOIN Event e ON e.id = o.eventId AND e.userId = o.userId AND e.revision = o.revision
     WHERE o.userId = ${userId} AND e.deletedAt IS NULL AND o.startsAt < ${range.end} AND o.endsAt > ${range.start}
     ORDER BY o.startsAt, o.id
-    LIMIT 5001
+    LIMIT ${previewLimit ?? 5001}
   `;
   if (rows.length > 5000) throw new HttpError(422, 'CALENDAR_RANGE_TOO_DENSE');
   return rows;
