@@ -90,6 +90,39 @@ test('foundation works against a migrated MySQL test database', async (context) 
   assert.deepEqual(await (await patch(settings)).json(), settings);
   assert.deepEqual(await (await send('/settings', { cookie: secondCookie })).json(), { timeZone: 'Asia/Karachi', theme: 'SYSTEM' });
 
+  const goalInput = { title: 'Read 12 books', mode: 'MEASURABLE', current: 14, target: 12, endDate: '2000-01-01' };
+  const createGoal = (body: object) => send('/goals', { method: 'POST', cookie: firstCookie, body });
+  assert.equal((await createGoal({ ...goalInput, target: 0 })).status, 400);
+  const createdGoal = await createGoal(goalInput);
+  assert.equal(createdGoal.status, 201);
+  const goalPath = '/goals/' + (await createdGoal.json()).id;
+  const milestonesPath = goalPath + '/milestones';
+  const goalRequest = (path: string, method: string, body?: object, cookie = firstCookie) =>
+    send(path, { method, body, cookie });
+  assert.deepEqual(await (await goalRequest('/goals', 'GET', undefined, secondCookie)).json(), []);
+  assert.equal((await goalRequest(milestonesPath, 'POST', { title: 'First book' }, secondCookie)).status, 404);
+  const createdMilestone = await goalRequest(milestonesPath, 'POST', { title: 'First book', dueDate: '2000-02-29' });
+  assert.equal(createdMilestone.status, 201);
+  const milestonePath = milestonesPath + '/' + (await createdMilestone.json()).id;
+  const getGoal = async () => (await (await goalRequest('/goals', 'GET')).json())[0];
+  const activeGoal = await getGoal();
+  assert.equal(activeGoal.progress, 100);
+  assert.equal(activeGoal.status, 'ACTIVE');
+  assert.equal(activeGoal.overdue, true);
+  assert.equal(activeGoal.milestones[0].dueDate, '2000-02-29');
+  assert.equal((await goalRequest(milestonePath + '/completion', 'PATCH', { completed: true }, secondCookie)).status, 404);
+  assert.equal((await goalRequest(milestonePath + '/completion', 'PATCH', { completed: true })).status, 204);
+  assert.equal((await goalRequest(goalPath + '/status', 'PATCH', { status: 'COMPLETED' })).status, 204);
+  const completedGoal = await getGoal();
+  assert.ok(completedGoal.completedAt);
+  assert.ok(completedGoal.milestones[0].completedAt);
+  assert.equal(completedGoal.overdue, false);
+  assert.equal((await goalRequest(goalPath + '/status', 'PATCH', { status: 'COMPLETED' })).status, 204);
+  assert.equal((await getGoal()).completedAt, completedGoal.completedAt);
+  assert.equal((await goalRequest(goalPath, 'DELETE', undefined, secondCookie)).status, 404);
+  assert.equal((await goalRequest(goalPath, 'DELETE')).status, 204);
+  assert.deepEqual(await (await goalRequest('/goals', 'GET')).json(), []);
+
   const calendarRange = '/calendar?start=2028-02-28&end=2028-03-01';
   assert.equal((await send(calendarRange)).status, 401);
   for (const bounds of [

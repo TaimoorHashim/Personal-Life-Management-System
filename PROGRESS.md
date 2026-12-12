@@ -58,3 +58,9 @@
 - External providers are unconfigured locally. Live push and email delivery remain unverified. Browser visual verification remains open because the browser automation host is unavailable.
 - Phase 4 supports repeating series through two years, stores occurrence timestamps in UTC, and retains each event's creation time zone. Email is operator-enabled for a verified account, then opt-in in Notifications. Further alert types follow their task, goal and planner modules.
 - Next phase: goals, milestones, tasks, subtasks, and calculated progress.
+
+## Phase 5 started
+
+- Added the goals and milestones schema and authenticated API under `/api/v1/goals`. Goals support lifecycle changes, measurable progress and overdue status in the account time zone. Milestone completion is explicit and account-scoped.
+- Applied `202612110001_goals_milestones` to the isolated test database and then the local application database. The MySQL integration test covers progress clamping, completion retries, leap-day dates and cross-account isolation.
+- Remaining: web views, tasks, subtasks, task recurrence and filters, and progress calculated from linked tasks.

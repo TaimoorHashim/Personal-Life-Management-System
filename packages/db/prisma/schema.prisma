@@ -22,6 +22,7 @@ model User {
   updatedAt    DateTime      @updatedAt
   settings     UserSettings?
   sessions     AuthSession[]
+  goals        Goal[]
   categories   CalendarCategory[]
   events Event[]
   notifications Notification[]
@@ -244,4 +245,53 @@ model DeliveryAttempt {
   delivery   NotificationDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
 
   @@id([deliveryId, number])
+}
+
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum GoalProgressMode {
+  TASKS
+  MEASURABLE
+}
+
+model Goal {
+  id          String           @id @default(uuid()) @db.Char(36)
+  userId      String           @db.Char(36)
+  title       String           @db.VarChar(160)
+  description String?          @db.Text
+  endDate     DateTime?        @db.Date
+  status      GoalStatus       @default(ACTIVE)
+  completedAt DateTime?
+  mode        GoalProgressMode @default(TASKS)
+  current     Float?
+  target      Float?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones  GoalMilestone[]
+
+  @@unique([userId, id])
+  @@index([userId, status, endDate])
+}
+
+model GoalMilestone {
+  id          String    @id @default(uuid()) @db.Char(36)
+  userId      String    @db.Char(36)
+  goalId      String    @db.Char(36)
+  title       String    @db.VarChar(160)
+  dueDate     DateTime? @db.Date
+  position    Int       @default(0)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  goal        Goal      @relation(fields: [userId, goalId], references: [userId, id], onDelete: Cascade)
+
+  @@unique([userId, goalId, id])
+  @@index([userId, dueDate])
+  @@index([userId, goalId, position])
 }
