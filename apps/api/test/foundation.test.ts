@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { loadEnvFile } from 'node:process';
 import test from 'node:test';
 import { PrismaClient } from '@lifeos/db';
+import { Temporal } from '@js-temporal/polyfill';
 import { createApp } from '../src/app.ts';
 import { readConfig } from '../src/config.ts';
 import { processDeliveries, publishReminders } from '../src/reminder-worker.ts';
@@ -122,6 +123,51 @@ test('foundation works against a migrated MySQL test database', async (context) 
   assert.equal((await goalRequest(goalPath, 'DELETE', undefined, secondCookie)).status, 404);
   assert.equal((await goalRequest(goalPath, 'DELETE')).status, 204);
   assert.deepEqual(await (await goalRequest('/goals', 'GET')).json(), []);
+
+  const planDay = Temporal.Now.plainDateISO(settings.timeZone);
+  const planPath = '/planner/' + planDay.toString();
+  const notePath = '/notes/' + planDay.toString();
+  const planRequest = (path: string, method: string, body?: object, cookie = firstCookie) =>
+    send(path, { method, body, cookie });
+  const getPlan = async (cookie = firstCookie) => (await planRequest(planPath, 'GET', undefined, cookie)).json();
+  assert.equal((await send(planPath)).status, 401);
+  assert.equal((await planRequest('/notes/2027-02-29', 'PUT', { body: 'Invalid' })).status, 400);
+  assert.equal((await planRequest(notePath, 'PUT', { body: 'Plan the week' })).status, 204);
+  assert.equal((await getPlan()).body, 'Plan the week');
+  assert.equal((await getPlan(secondCookie)).body, '');
+  assert.equal((await planRequest(notePath, 'PUT', { body: '' })).status, 204);
+  assert.equal((await getPlan()).body, '');
+
+  const createdHabit = await planRequest('/habits', 'POST', {
+    title: 'Read', weekdays: [1, 2, 3, 4, 5, 6, 7],
+  });
+  assert.equal(createdHabit.status, 201);
+  const habitId = (await createdHabit.json()).id;
+  const habitPath = '/habits/' + habitId;
+  const logPath = habitPath + '/logs/' + planDay.toString();
+  assert.deepEqual((await getPlan(secondCookie)).habits, []);
+  assert.equal((await planRequest(logPath, 'PUT', { completed: true }, secondCookie)).status, 404);
+  assert.equal((await planRequest(habitPath + '/logs/' + planDay.add({ days: 1 }).toString(), 'PUT', { completed: true })).status, 400);
+  await db.habit.update({
+    where: { id: habitId }, data: { startDate: new Date(planDay.subtract({ days: 1 }).toString() + 'T00:00:00Z') },
+  });
+  const yesterdayLog = habitPath + '/logs/' + planDay.subtract({ days: 1 }).toString();
+  assert.equal((await planRequest(yesterdayLog, 'PUT', { completed: true })).status, 204);
+  assert.equal((await getPlan()).habits[0].streak, 1);
+  assert.equal((await planRequest(logPath, 'PUT', { completed: true })).status, 204);
+  assert.equal((await planRequest(logPath, 'PUT', { completed: true })).status, 204);
+  const loggedHabit = (await getPlan()).habits[0];
+  assert.equal(loggedHabit.completed, true);
+  assert.equal(loggedHabit.streak, 2);
+  const daysInWeek = Math.min(planDay.dayOfWeek, 2);
+  const daysInMonth = Math.min(planDay.day, 2);
+  assert.deepEqual(loggedHabit.week, { completed: daysInWeek, scheduled: daysInWeek });
+  assert.deepEqual(loggedHabit.month, { completed: daysInMonth, scheduled: daysInMonth });
+  assert.equal((await planRequest(logPath, 'PUT', { completed: false })).status, 204);
+  assert.equal((await getPlan()).habits[0].streak, 1);
+  assert.equal((await planRequest(habitPath + '/archive', 'PATCH', {})).status, 204);
+  const nextPlan = await (await planRequest('/planner/' + planDay.add({ days: 1 }).toString(), 'GET')).json();
+  assert.deepEqual(nextPlan.habits, []);
 
   const calendarRange = '/calendar?start=2028-02-28&end=2028-03-01';
   assert.equal((await send(calendarRange)).status, 401);

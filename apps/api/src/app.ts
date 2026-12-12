@@ -7,6 +7,7 @@ import { createAuth } from './auth.ts';
 import { createCalendar } from './calendar.ts';
 import { createEvents } from './events.ts';
 import { createGoals } from './goals.ts';
+import { createPlanner } from './planner.ts';
 import { createNotifications } from './notifications.ts';
 import { type Config } from './config.ts';
 import { handleError, HttpError, identifyRequest } from './http.ts';
@@ -46,6 +47,10 @@ export function createApp(db: PrismaClient, config: Config) {
   app.use('/api/v1/categories', categories);
   app.use('/api/v1/events', createEvents(db, auth.requireUser));
   app.use('/api/v1/goals', createGoals(db, auth.requireUser));
+  const { planner, notes, habits } = createPlanner(db, auth.requireUser);
+  app.use('/api/v1/planner', planner);
+  app.use('/api/v1/notes', notes);
+  app.use('/api/v1/habits', habits);
   const { notifications, push } = createNotifications(db, auth.requireUser);
   app.use('/api/v1/notifications', notifications);
   app.use('/api/v1/push', push);

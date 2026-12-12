@@ -52,3 +52,11 @@
   .calendar-panel { padding: .6rem; }
   .calendar-panel .fc-col-header-cell-cushion { font-size: .68rem; }
 }
+
+.day-planner { border-top: 1px solid var(--line); margin-top: 1rem; }
+.day-planner textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: .55rem; padding: .55rem .65rem; color: var(--text); background: var(--surface); font-weight: 400; }
+.day-planner h3, .day-planner details { margin-top: 1rem; }
+.day-planner summary { cursor: pointer; }
+.habit-weekdays { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: 0; border: 0; }
+.habit-weekdays label { display: inline-flex; align-items: center; gap: .25rem; }
+.habit-weekdays input { width: auto; min-height: 0; }

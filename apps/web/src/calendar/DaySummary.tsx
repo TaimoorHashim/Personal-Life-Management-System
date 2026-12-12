@@ -2,11 +2,13 @@ import { CalendarDays, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { Occurrence } from '../events/api';
-import { readableDate } from './dates';
+import { readableDate, todayIn } from './dates';
+import { DayPlanner } from './DayPlanner';
 import type { Category, Mark } from './api';
 
 type Props = {
   date: string;
+  showPlanner: boolean;
   marks: Mark[];
   categories: Category[];
   loading: boolean;
@@ -19,7 +21,7 @@ type Props = {
   addCategory: (name: string, color: string) => Promise<boolean>;
 };
 
-export function DaySummary({ date, marks, categories, loading, busy, events, timeZone, completeEvent, saveMark, deleteMark, addCategory }: Props) {
+export function DaySummary({ date, showPlanner, marks, categories, loading, busy, events, timeZone, completeEvent, saveMark, deleteMark, addCategory }: Props) {
   const [editing, setEditing] = useState<Mark>();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -92,5 +94,6 @@ export function DaySummary({ date, marks, categories, loading, busy, events, tim
       <label>Color <input name="color" type="color" defaultValue="#8055c4" /></label>
       <button className="primary" disabled={busy}>Save category</button>
     </form>}
+    {showPlanner && <DayPlanner date={date} today={todayIn(timeZone)} />}
   </section>;
 }

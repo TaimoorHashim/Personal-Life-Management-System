@@ -249,7 +249,7 @@ export default function CalendarPage() {
           }}
         />
       </section>
-      <DaySummary key={selected} date={selected} marks={byDate.get(selected) ?? []}
+      <DaySummary key={selected} date={selected} showPlanner={Boolean(routeDate)} marks={byDate.get(selected) ?? []}
         categories={categories} loading={loading} busy={busy}
         events={events.filter((event) => event.start.slice(0, 10) <= selected && event.end > selected + 'T00:00')}
         timeZone={timeZone} completeEvent={(id, completed) => mutate(() => eventApi.complete(id, completed))}

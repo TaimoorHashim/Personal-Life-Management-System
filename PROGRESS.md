@@ -64,3 +64,10 @@
 - Added the goals and milestones schema and authenticated API under `/api/v1/goals`. Goals support lifecycle changes, measurable progress and overdue status in the account time zone. Milestone completion is explicit and account-scoped.
 - Applied `202612110001_goals_milestones` to the isolated test database and then the local application database. The MySQL integration test covers progress clamping, completion retries, leap-day dates and cross-account isolation.
 - Remaining: web views, tasks, subtasks, task recurrence and filters, and progress calculated from linked tasks.
+
+## Phase 6 planner, notes and habits
+
+- Added daily notes and scheduled weekday habits to My Day, alongside existing events and calendar marks. Daily notes save by account-local date and can be cleared. Habit completion can be logged or undone on scheduled dates through today.
+- Added habit streaks and calendar-week and calendar-month adherence through the selected date, capped at today. New habits start on the account's current date. Archiving takes effect the next day and preserves history.
+- Added GET `/api/v1/planner/:date`, PUT `/api/v1/notes/:date`, POST `/api/v1/habits`, PATCH `/api/v1/habits/:id/archive` and PUT `/api/v1/habits/:id/logs/:date`. Applied `202612110002_planner_habits` to test and local MySQL. The builds and test suite passed.
+- Open: browser visual verification and planner task rescheduling, which depends on the pending Phase 5 task and occurrence model.
